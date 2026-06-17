@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ISA 認證攀樹師 — 第七週衝刺題</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;700;900&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #07070f;
+    --surface: #0d0d1a;
+    --surface2: #111120;
+    --border: #1a1a30;
+    --text: #ddddf0;
+    --muted: #555568;
+    --correct: #4ecca3;
+    --wrong: #e94560;
+    --accent: #a78bfa;
+  }
+  body { background: var(--bg); color: var(--text); font-family: 'Noto Serif TC', serif; min-height: 100vh; overflow-x: hidden; }
+  body::before {
+    content: ''; position: fixed; inset: 0;
+    background-image:
+      radial-gradient(ellipse 70% 50% at 90% 15%, rgba(167,139,250,0.07) 0%, transparent 55%),
+      radial-gradient(ellipse 55% 45% at 5% 90%, rgba(233,69,96,0.05) 0%, transparent 55%);
+    pointer-events: none; z-index: 0;
+  }
+  #app { position: relative; z-index: 1; max-width: 720px; margin: 0 auto; padding: 0 16px 48px; }
+
+  .back-nav { padding: 14px 0 0; margin-bottom: -8px; animation: fadeDown 0.4s ease both; }
+  .back-link { display: inline-flex; align-items: center; gap: 8px; font-family: 'JetBrains Mono', monospace; font-size: 14px; color: var(--muted); text-decoration: none; padding: 7px 14px; border: 1px solid var(--border); border-radius: 20px; background: var(--surface); transition: color 0.15s, border-color 0.15s; }
+  .back-link:hover { color: var(--text); border-color: var(--accent); }
+
+  header { padding: 28px 0 22px; border-bottom: 1px solid var(--border); margin-bottom: 22px; animation: fadeDown 0.6s ease both; }
+  .header-inner { display: flex; justify-content: space-between; align-items: flex-end; }
+  .brand { font-size: 13px; letter-spacing: 0.3em; color: var(--muted); text-transform: uppercase; font-family: 'JetBrains Mono', monospace; margin-bottom: 6px; }
+  .title { font-size: clamp(20px, 4vw, 28px); font-weight: 900; line-height: 1.2; }
+  .title span { color: var(--accent); }
+  .badges { margin-top: 6px; display: flex; gap: 8px; flex-wrap: wrap; }
+  .week-badge { display: inline-block; background: rgba(167,139,250,0.12); border: 1px solid var(--accent); color: var(--accent); font-size: 13px; padding: 3px 10px; border-radius: 4px; font-family: 'JetBrains Mono', monospace; letter-spacing: 0.1em; }
+  .countdown { display: inline-block; background: rgba(233,69,96,0.18); border: 1px solid #e94560; color: #e94560; font-size: 13px; padding: 3px 10px; border-radius: 4px; font-family: 'JetBrains Mono', monospace; font-weight: 700; animation: pulse 2s ease-in-out infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
+  .score-box { text-align: right; }
+  .score-num { font-family: 'JetBrains Mono', monospace; font-size: 28px; color: var(--accent); font-weight: 700; line-height: 1; }
+  .score-num .denom { color: var(--muted); font-weight: 400; }
+  .score-label { font-size: 13px; color: var(--muted); margin-top: 4px; font-family: 'JetBrains Mono', monospace; }
+
+  .progress-track { height: 3px; background: var(--border); margin-bottom: 20px; border-radius: 2px; overflow: hidden; }
+  .progress-fill { height: 100%; background: var(--accent); border-radius: 2px; transition: width 0.5s cubic-bezier(.4,0,.2,1); }
+
+  .filter-scroll { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 28px; scrollbar-width: none; }
+  .filter-scroll::-webkit-scrollbar { display: none; }
+  .cat-btn { padding: 7px 14px; border-radius: 20px; font-size: 14px; font-family: 'JetBrains Mono', monospace; cursor: pointer; white-space: nowrap; border: 1px solid var(--muted); background: transparent; color: var(--muted); transition: all 0.2s; }
+
+  .question-meta { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
+  .cat-tag { padding: 4px 12px; border-radius: 4px; font-size: 13px; font-family: 'JetBrains Mono', monospace; letter-spacing: 0.1em; border: 1px solid currentColor; }
+  .q-counter { font-size: 15px; color: var(--muted); font-family: 'JetBrains Mono', monospace; }
+  .question-text { font-size: clamp(18px, 3.5vw, 22px); line-height: 1.8; margin-bottom: 24px; }
+
+  .options { display: flex; flex-direction: column; gap: 10px; }
+  .option-btn { padding: 14px 18px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; color: #9090a8; text-align: left; font-size: 17px; line-height: 1.65; cursor: pointer; font-family: 'Noto Serif TC', serif; transition: border-color 0.15s, background 0.15s, color 0.15s; display: flex; gap: 10px; align-items: flex-start; }
+  .option-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--text); }
+  .option-btn:disabled { cursor: default; }
+  .option-btn.correct { border-color: var(--correct); background: rgba(78,204,163,0.08); color: var(--correct); }
+  .option-btn.wrong   { border-color: var(--wrong);   background: rgba(233,69,96,0.08);   color: var(--wrong); }
+  .option-btn.dimmed  { color: var(--muted); border-color: var(--border); }
+  .option-icon { font-family: 'JetBrains Mono', monospace; font-weight: 700; flex-shrink: 0; margin-top: 2px; }
+
+  .explanation { margin-top: 22px; background: var(--surface2); border-radius: 8px; padding: 18px 20px; border-left: 3px solid var(--correct); animation: fadeUp 0.35s ease both; }
+  .explanation.wrong-exp { border-left-color: var(--wrong); }
+  .exp-label { font-size: 13px; letter-spacing: 0.2em; text-transform: uppercase; font-family: 'JetBrains Mono', monospace; margin-bottom: 10px; }
+  .exp-text { font-size: 16px; line-height: 1.9; color: #b0b0c8; }
+
+  .next-btn { margin-top: 20px; width: 100%; padding: 15px; border: none; border-radius: 8px; font-size: 18px; font-weight: 700; font-family: 'Noto Serif TC', serif; cursor: pointer; letter-spacing: 0.08em; transition: opacity 0.2s, transform 0.15s; }
+  .next-btn:hover { opacity: 0.88; transform: translateY(-1px); }
+
+  #results { display: none; animation: fadeUp 0.5s ease both; }
+  .result-score-big { text-align: center; padding: 48px 0 32px; }
+  .result-pct { font-family: 'JetBrains Mono', monospace; font-size: clamp(64px,15vw,96px); font-weight: 700; line-height: 1; letter-spacing: -2px; }
+  .result-verdict { font-size: 16px; letter-spacing: 0.25em; text-transform: uppercase; font-family: 'JetBrains Mono', monospace; margin-top: 12px; }
+  .result-sub { color: var(--muted); font-size: 15px; margin-top: 8px; }
+
+  .section-label { font-size: 13px; color: var(--muted); margin-bottom: 14px; letter-spacing: 0.15em; text-transform: uppercase; font-family: 'JetBrains Mono', monospace; }
+  .cat-score-row { margin-bottom: 14px; }
+  .cat-score-header { display: flex; justify-content: space-between; margin-bottom: 5px; font-size: 15px; }
+  .cat-score-bar { height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; }
+  .cat-score-fill { height: 100%; border-radius: 3px; transition: width 1s cubic-bezier(.4,0,.2,1); }
+
+  .advice-box { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 18px; margin-bottom: 20px; font-size: 15px; line-height: 1.8; }
+  .advice-title { color: var(--text); font-size: 16px; margin-bottom: 10px; }
+
+  .final-countdown { background: rgba(233,69,96,0.08); border: 1px solid rgba(233,69,96,0.35); border-radius: 8px; padding: 20px; margin-bottom: 24px; font-size: 15px; line-height: 1.9; color: #b0a0a8; text-align: center; }
+  .final-countdown .big-num { font-family: 'JetBrains Mono', monospace; font-size: 48px; font-weight: 700; color: #e94560; line-height: 1; margin: 6px 0; }
+  .final-countdown .label { font-size: 13px; color: var(--muted); letter-spacing: 0.1em; text-transform: uppercase; font-family: 'JetBrains Mono', monospace; }
+  .final-countdown ul { text-align: left; margin-top: 14px; padding-left: 0; list-style: none; }
+  .final-countdown li { margin-bottom: 8px; padding-left: 22px; position: relative; }
+  .final-countdown li::before { content: '✓'; position: absolute; left: 0; color: var(--correct); font-family: 'JetBrains Mono', monospace; }
+
+  .result-actions { display: flex; flex-direction: column; gap: 10px; }
+  .restart-btn { padding: 15px; border: none; border-radius: 8px; font-size: 18px; font-weight: 700; font-family: 'Noto Serif TC', serif; cursor: pointer; background: var(--accent); color: #07070f; transition: opacity 0.2s; }
+  .restart-btn:hover { opacity: 0.88; }
+  .cat-btns-grid { display: grid; grid-template-columns: repeat(2,1fr); gap: 8px; }
+  .cat-retry-btn { padding: 11px 8px; background: var(--surface); border-radius: 6px; font-size: 15px; cursor: pointer; font-family: 'Noto Serif TC', serif; border: 1px solid; transition: opacity 0.2s; }
+  .cat-retry-btn:hover { opacity: 0.75; }
+  .home-btn { display: block; text-align: center; padding: 13px; border: 1px solid var(--border); border-radius: 8px; color: var(--muted); font-size: 16px; text-decoration: none; font-family: 'JetBrains Mono', monospace; transition: color 0.15s, border-color 0.15s; }
+  .home-btn:hover { color: var(--text); border-color: var(--accent); }
+
+  footer { margin-top: 48px; padding-top: 24px; border-top: 1px solid var(--border); text-align: center; font-size: 13px; color: var(--muted); font-family: 'JetBrains Mono', monospace; letter-spacing: 0.1em; line-height: 2.2; }
+  footer a { color: var(--accent); text-decoration: none; }
+  footer a:hover { text-decoration: underline; }
+
+  .question-card { animation: fadeUp 0.3s ease both; }
+  @keyframes fadeDown { from { opacity:0; transform:translateY(-12px); } to { opacity:1; transform:translateY(0); } }
+  @keyframes fadeUp   { from { opacity:0; transform:translateY(10px);  } to { opacity:1; transform:translateY(0); } }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <div class="back-nav">
+    <a href="index.html" class="back-link">← 返回首頁</a>
+  </div>
+
+  <header>
+    <div class="header-inner">
+      <div>
+        <div class="brand">ISA Certified Tree Climber · 第十五屆</div>
+        <div class="title">筆試<span>練習題庫</span></div>
+        <div class="badges">
+          <span class="week-badge">第七週 · Week 07</span>
+          <span class="countdown">距筆試 10 天</span>
+        </div>
+      </div>
+      <div class="score-box">
+        <div class="score-num"><span id="score-correct">0</span><span class="denom">/<span id="score-total">0</span></span></div>
+        <div class="score-label">正確率 <span id="score-pct">—</span></div>
+      </div>
+    </div>
+  </header>
+
+  <div class="progress-track"><div class="progress-fill" id="progress-fill" style="width:0%"></div></div>
+  <div class="filter-scroll" id="filter-row"></div>
+
+  <div id="quiz">
+    <div class="question-card" id="question-card">
+      <div class="question-meta">
+        <span class="cat-tag" id="cat-tag"></span>
+        <span class="q-counter" id="q-counter"></span>
+      </div>
+      <div class="question-text" id="question-text"></div>
+      <div class="options" id="options"></div>
+      <div id="explanation-box" style="display:none"></div>
+      <button class="next-btn" id="next-btn" style="display:none" onclick="nextQuestion()"></button>
+    </div>
+  </div>
+
+  <div id="results">
+    <div class="result-score-big">
+      <div class="result-pct" id="result-pct"></div>
+      <div class="result-verdict" id="result-verdict"></div>
+      <div class="result-sub" id="result-sub"></div>
+    </div>
+    <div><div class="section-label">各類別成績</div><div id="cat-scores"></div></div>
+    <div class="advice-box" id="advice-box"></div>
+
+    <div class="final-countdown">
+      <div class="label">距 2026/06/27 筆試</div>
+      <div class="big-num">10 天</div>
+      <ul>
+        <li>把六週以來所有「答錯過」的題目類別找出來，集中重看一次解析</li>
+        <li>術科：繩結 30 秒內、投擲繩 5 次內上線、figure-8 終止結成為反射動作</li>
+        <li>考前 2 天：只做題鞏固信心，不要塞新內容</li>
+        <li>考前 1 天：只練手感（繩結），早點休息</li>
+        <li>考試當天：先檢查裝備清單，雙重自動上鎖鈎環別忘了</li>
+      </ul>
+    </div>
+
+    <div class="result-actions">
+      <button class="restart-btn" onclick="restart()">重新練習（全部）</button>
+      <div class="cat-btns-grid" id="cat-btns-grid"></div>
+      <a href="index.html" class="home-btn">← 返回首頁</a>
+    </div>
+  </div>
+
+  <footer>
+    <div>ISA 攀樹師筆試練習 · 考前最後一週 · 距考試 10 天</div>
+    <div><a href="https://github.com/ismeterry-chiang/ISA-quiz" target="_blank">github.com/ismeterry-chiang/ISA-quiz</a></div>
+    <div><a href="index.html">← 返回首頁</a></div>
+  </footer>
+</div>
+
+<script>
+const COLORS = {
+  "安全":           { accent:"#e94560", light:"rgba(233,69,96,0.12)"   },
+  "樹木移除":       { accent:"#f5a623", light:"rgba(245,166,35,0.12)"  },
+  "攀爬與索具":     { accent:"#4ecca3", light:"rgba(78,204,163,0.12)"  },
+  "修剪":           { accent:"#a78bfa", light:"rgba(167,139,250,0.12)" },
+  "樹木健康與辨識": { accent:"#34d399", light:"rgba(52,211,153,0.12)"  },
+};
+const WEIGHTS = { "安全":"26%","樹木移除":"22%","攀爬與索具":"22%","修剪":"20%","樹木健康與辨識":"10%" };
+const CATEGORIES = ["全部","安全","樹木移除","攀爬與索具","修剪","樹木健康與辨識"];
+
+const ALL_QUESTIONS = [
+
+  // ══════════════ 安全 (7題) — 易混淆概念釐清 ══════════════
+  {
+    cat:"安全",
+    q:"以下兩個概念容易混淆：「Fall zone（墜落區）」與「Drop zone（落料區）」。正確的區分是？",
+    opts:[
+      "A. 兩者完全相同，可互換使用",
+      "B. Fall zone 指整棵樹倒下可能波及的範圍（以樹高計算）；Drop zone 指索具作業中切下材料的預定落點及周圍緩衝區，範圍通常較精確、較小",
+      "C. Fall zone 只用於人員墜落，與樹木無關",
+      "D. Drop zone 只在分段移除時存在，整棵倒木沒有 drop zone"
+    ],
+    ans:1,
+    exp:"Fall zone：評估整棵樹（或大型未受控部分）倒下時可能影響的範圍，通常以樹高加緩衝計算半徑，是較大範圍、較保守的安全邊界。Drop zone：在分段式移除或索具作業中，每次切下材料的精確預定落點（可能用 speed line 或繩索精準導引），範圍可以較小但需要精確控制。兩者都需要在作業前確認淨空，但計算方式和應用情境不同——fall zone 是「最壞情況」估計，drop zone 是「計劃中的」精確落點。"
+  },
+  {
+    cat:"安全",
+    q:"考試中常考的「兩點固定」與「三點接觸」容易搞混，正確區分是？",
+    opts:[
+      "A. 兩者是同一概念的不同說法",
+      "B. 兩點固定（two points of attachment）指繩索系統層面的雙重保護（如主繩+lanyard）；三點接觸（three-point contact）指移動時身體與支撐物的接觸方式（如兩手一腳）",
+      "C. 三點接觸只適用於地面作業，樹上不適用",
+      "D. 兩點固定是術科要求，三點接觸只是登山術語，與攀樹無關"
+    ],
+    ans:1,
+    exp:"這是考試常見的混淆陷阱：「兩點固定（連結系統層面）」——指攀爬者與樹之間有兩條獨立的安全連結（如主繩系統 + safety lanyard），任一失效時另一仍能保護；「三點接觸（身體動作層面）」——指攀爬者在移動時，身體（手、腳）同時有至少三個點接觸穩固支撐物，是基本攀爬技巧原則。兩者層次不同：前者是裝備系統的冗餘設計，後者是身體動作的安全習慣，ISA 術科兩者都會評估。"
+  },
+  {
+    cat:"安全",
+    q:"「SWL（Safe Working Load）」與「MBS（Minimum Breaking Strength）」的關係，以下計算何者正確：若 MBS = 22kN，安全係數10:1，則 SWL = ?",
+    opts:[
+      "A. SWL = 220kN（MBS × 10）",
+      "B. SWL = 2.2kN（MBS ÷ 10）",
+      "C. SWL = 22kN（與 MBS 相同）",
+      "D. SWL = 12kN（MBS − 10）"
+    ],
+    ans:1,
+    exp:"關係公式：SWL = MBS ÷ 安全係數。計算：22kN ÷ 10 = 2.2kN。換算公斤（g=10m/s²近似）：2.2kN = 2200N ÷ 10 = 220kg。常見混淆：很多人誤以為安全係數是「乘」上去，但正確邏輯是「除」——安全係數代表你只能使用 MBS 的一個分數（1/10），留下9倍的安全餘裕應對未知的動態負載、老化、節點效應等因素。SWL 永遠遠小於 MBS，這個方向不能搞反。"
+  },
+  {
+    cat:"安全",
+    q:"「動態繩（dynamic rope）」與「靜態繩（static/low-stretch rope）」考試中常考的應用情境混淆題：哪個情境「不應該」使用靜態繩？",
+    opts:[
+      "A. 樹木攀爬的主要承重系統",
+      "B. 先鋒攀岩（lead climbing），需要吸收墜落衝擊力的場合",
+      "C. 索具作業中的承重繩",
+      "D. 機械式定位裝置（如 rope grab）的配合使用"
+    ],
+    ans:1,
+    exp:"先鋒攀岩（lead climbing）必須使用動態繩，不能使用靜態繩。原因：先鋒攀岩中，攀岩者可能墜落相當距離才被繩索制動，動態繩的高延伸性（8-40%）能緩慢吸收衝擊力，將 fall factor 帶來的瞬間衝擊力分散在較長時間和距離內，大幅降低對身體和保護點的衝擊。若用靜態繩進行先鋒攀岩，墜落時的衝擊力會幾乎瞬間傳遞，可能導致保護點損壞或攀岩者受傷。樹木攀爬因為通常沒有「先鋒墜落」的情境（固定點在上方），所以使用靜態繩是合適且必要的（穩定性優先）。"
+  },
+  {
+    cat:"安全",
+    q:"「Tagline」與「Lanyard」兩個術語經常在考試中互相干擾，正確區分是？",
+    opts:[
+      "A. 兩者是同一物品在不同地區的稱呼",
+      "B. Tagline（牽引繩）用於地面引導倒木或材料方向；Lanyard（安全短繩）是攀爬者個人攜帶的工作定位裝備，連接自身與樹的固定點",
+      "C. Tagline 只在 SRS 系統中使用，Lanyard 只在 MRS 系統中使用",
+      "D. 兩者功能相同，都是用來吊掛重物"
+    ],
+    ans:1,
+    exp:"這是考試容易出的陷阱題：Tagline（牽引繩）——地面人員操作，連接到正在移除的材料或樹木，用於引導落下方向或控制擺動，屬於「外部控制」工具。Lanyard（安全短繩/工作定位短繩）——攀爬者身上配戴，連接吊帶與樹上固定點，提供攀爬者自身的位置固定和墜落保護，屬於「個人防護」裝備。記憶技巧：Tagline 控制「物」，Lanyard 固定「人」。两者材質、強度要求和使用情境完全不同，混淆可能導致選用錯誤裝備。"
+  },
+  {
+    cat:"安全",
+    q:"「警告（warning）」與「FAIL（不滿意/未通過）」在 ISA 評分機制中的關係，以下哪句最準確？",
+    opts:[
+      "A. 任何項目都遵循「兩次警告才 FAIL」的統一規則",
+      "B. 多數獨立評分項目（如裝備檢查、繩結數量）若不滿意即直接判定不得繼續；但「fall超過0.91公尺」和「不受控擺盪」這兩類持續性風險行為，採用「首次警告、再犯即FAIL」的機制",
+      "C. 警告只是口頭提醒，完全不影響最終成績",
+      "D. 所有 FAIL 都需要兩次違規才成立，沒有一次性 FAIL 的項目"
+    ],
+    ans:1,
+    exp:"ISA 評分表中有兩種不同的失敗機制，這是考試重點：(1) 一次性 FAIL（無警告緩衝）——如裝備不齊全、繩結錯三個、Proper Tie-in 不合格等，這些是「該項目本身」的單次評估，不合格立即不得繼續；(2) 累積性 FAIL（首次警告制）——專門針對「持續性行為風險」，如全程中的墜落距離控制（>3英尺/0.91公尺）和擺盪控制，因為這些是貫穿整個考試過程的行為標準，給予第一次警告讓考生有機會調整，第二次發生（即使在考試完全不同的階段）則整體 FAIL。"
+  },
+  {
+    cat:"安全",
+    q:"「個人防護裝備（PPE）」清單考試中常考漏項，ISA 評分表 Required Equipment 完整清單包含哪些項目？",
+    opts:[
+      "A. 只需要安全帽、安全眼鏡、攀樹繩三項",
+      "B. 安全頭盔、安全眼鏡、攀樹繩、鞍帶、手鋸/鋸套、雙重自動上鎖鈎環、繩索工具、安全短繩、工作鞋和工作服，共九類，缺一不可",
+      "C. 只要有攀樹繩和鞍帶即可開始考試",
+      "D. 清單依考官個人判斷，沒有固定標準"
+    ],
+    ans:1,
+    exp:"ISA Section A「Required Equipment」原文列出的九類必備裝備：(1) Hardhat 安全頭盔，(2) Safety glasses 安全眼鏡，(3) Climbing rope 攀樹繩，(4) Saddle 鞍帶，(5) Handsaw/scabbard 手鋸/鋸套，(6) Locking snaps/carabiners（必須是雙重自動上鎖）鎖扣/鈎環，(7) Rope tools 繩索工具，(8) Safety lanyard(s) 安全短繩，(9) Work shoes and clothing 工作鞋和工作服。評分表明確標註：「不涉及計分。所有裝備必須符合標準才能繼續進行」——這是進考場前的資格門檻，建議考前用這份清單逐項核對打包。"
+  },
+
+  // ══════════════ 樹木移除 (5題) — 綜合題 ══════════════
+  {
+    cat:"樹木移除",
+    q:"綜合情境題：一棵嚴重逆傾（背傾，against the lean）的樹木，根部有局部腐朽。以下哪個處置順序最安全？",
+    opts:[
+      "A. 直接整棵倒木，使用插楔強制扭轉方向",
+      "B. 評估分段式移除的可行性；若必須整棵倒木，需使用牽引繩（機械輔助）配合插楔，並重新評估根部腐朽對鉸鏈強度的影響",
+      "C. 忽略傾斜方向，按標準切口流程進行即可",
+      "D. 根部腐朽不影響倒木方式，只需考慮傾斜角度"
+    ],
+    ans:1,
+    exp:"複合風險情境的決策邏輯：(1) 逆傾本身已增加倒木控制難度（需要楔子和牽引力對抗自然傾向），(2) 根部腐朽進一步降低樹木整體穩定性和可預測性——腐朽程度可能讓樹木在切割過程中提前傾倒或破裂；(3) 兩個風險疊加時，應優先考慮分段式移除（風險可控、可隨時暫停評估），(4) 若場地限制必須整棵倒木，則需要更謹慎的機械輔助（如絞盤牽引而非純人力）和保守的鉸鏈設計（考慮腐朽影響後的實際鉸鏈強度，非僅以外觀直徑計算）。永遠以「最保守」的評估為決策依據。"
+  },
+  {
+    cat:"樹木移除",
+    q:"「鉸鏈失效模式」綜合題：以下哪種情況最容易導致鉸鏈「提前斷裂（premature hinge failure）」？",
+    opts:[
+      "A. 鉸鏈厚度均勻且為直徑10%",
+      "B. 鉸鏈一側因木材腐朽而強度不均，受力時優先從弱側斷裂，導致樹木偏轉方向而非按預期路徑倒下",
+      "C. 後切位置正確高於切口底部",
+      "D. 使用了開口切而非傳統切口"
+    ],
+    ans:1,
+    exp:"鉸鏈失效的關鍵原因——強度不均：理想鉸鏈應該整體均勻地承受彎曲應力，逐漸彎曲直到完全斷裂，引導樹木沿預定路徑倒下。若鉸鏈一側因隱藏的腐朽、舊傷或木紋缺陷而強度較弱，該側會先斷裂，導致：(1) 樹木以剩餘較強的一側為支點旋轉，偏離預定倒向，(2) 偏轉可能朝向操作者或非預期的危險方向，(3) 這正是為何「Pre-climb 和 Aerial Tree Inspection」要求仔細評估結構缺陷的原因——表面看似健康的木材，內部可能有影響鉸鏈均勻性的缺陷。"
+  },
+  {
+    cat:"樹木移除",
+    q:"「索具系統選擇」綜合題：移除靠近民宅且樹木重量分布不均（一側明顯較重）的大型枝條，以下哪個方案最合適？",
+    opts:[
+      "A. 不使用任何索具，直接切斷讓枝條自由落下",
+      "B. 在重心附近設置承重繩，搭配合適角度的 redirect 確保落點精準避開民宅，並使用摩擦裝置控制下降速度",
+      "C. 在枝條兩端各綁一條繩，由兩名地面人員分別拉住",
+      "D. 使用最長的繩索，繩索越長越安全"
+    ],
+    ans:1,
+    exp:"複雜情境的索具規劃邏輯：(1) 重心位置決定繩索固定點——應在重心附近而非任意位置，確保切斷後枝條角度可預測；(2) 民宅鄰近意味著落點容錯空間極小，需要精準控制，這正是 redirect（重定向）技術的應用場景——透過樹冠中間固定點調整繩索方向，引導材料避開建築物；(3) 摩擦裝置（如 port-a-wrap）控制下降速度，避免衝擊負載造成繩索或固定點失效；(4) 繩索長度應依現場需求精算，並非越長越好（過長反而增加操作複雜度和潛在纏繞風險）。"
+  },
+  {
+    cat:"樹木移除",
+    q:"「決策優先順序」題：移除作業進行中，攀爬者在樹上發現原先評估時沒注意到的蜂窩（蜂巢），以下處置順序何者最正確？",
+    opts:[
+      "A. 忽略蜂窩，盡快完成手邊工作再撤離",
+      "B. 立即停止當前動作，緩慢且安全地撤離該區域，通知地面人員，重新評估整體作業計畫（包括是否需要專業除蜂協助）",
+      "C. 直接用工具驅趕蜂群後繼續作業",
+      "D. 詢問地面人員意見後再決定"
+    ],
+    ans:1,
+    exp:"預期外危害的處置黃金原則：發現「超出原計畫」的危害時，安全撤離永遠優先於完成任務。蜂群攻擊風險：(1) 在高空被蜂群攻擊可能導致失控動作（揮打、快速移動）引發墜落，(2) 過敏體質者可能有致命風險，(3) 驅趕蜂群可能激怒整個蜂巢，使情況惡化。正確程序：緩慢移動（快速動作更容易激怒蜂群）→撤離到安全距離→地面確認狀況→重新評估（可能需要暫停作業，安排專業除蜂後再繼續）。任何預期外的重大危害發現，都應該觸發「停止-撤離-重新評估」流程，而非繼續原計畫。"
+  },
+  {
+    cat:"樹木移除",
+    q:"「多重限制條件」綜合題：在強風（風速接近作業上限）、靠近電力線、且樹木有中度腐朽的情況下，是否應該繼續進行移除作業？",
+    opts:[
+      "A. 只要有經驗的樹藝師在場，三個條件同時存在也可以繼續",
+      "B. 三個獨立風險因子同時存在時，風險呈現複合效應而非簡單加總，應該暫停作業，等待至少一個條件改善（如風力減弱）後再評估",
+      "C. 只要其中一項在可接受範圍內就可以繼續",
+      "D. 風險因子越多，反而代表已經充分評估，可以安心進行"
+    ],
+    ans:1,
+    exp:"多重風險因子的複合效應原則：單一風險因子的「可接受範圍」評估，是假設其他條件正常的情況下做出的。當多個風險因子同時存在於臨界值附近時，它們會相互放大：(1) 強風增加結構應力，使腐朽部位更容易在風力作用下意外失效；(2) 強風同時增加樹枝意外擺向電力線的風險；(3) 腐朽降低結構可預測性，使原本可控的作業變得難以預測。專業判斷原則：當多個風險因子接近各自的可接受上限時，不應視為「個別都還在範圍內所以沒問題」，而應該將其視為複合高風險情境，選擇暫停等待條件改善。"
+  },
+
+  // ══════════════ 攀爬與索具 (5題) — 易混淆與計算綜合 ══════════════
+  {
+    cat:"攀爬與索具",
+    q:"「MRS vs SRS」在 ISA 術科考試中容易混淆的規則差異，以下哪個說法正確？",
+    opts:[
+      "A. ISA 考試只允許 MRS 系統，SRS 不被認可",
+      "B. 兩種系統都被認可，但 Final Tie-in 階段的動作要求不同（SRS 觸摸旗幟/鈴鐺、MRS 固定在預設錨點），考生需事先決定並告知考官選用的系統",
+      "C. MRS 系統不需要進行 on rope test，只有 SRS 需要",
+      "D. 兩種系統的繩結要求完全不同，需要準備兩套不同的繩結"
+    ],
+    ans:1,
+    exp:"MRS 與 SRS 在 ISA 術科中的核心差異整理：(1) 都被認可，考生可自由選擇；(2) Final Tie-in 動作不同——這是評分表唯一明確指出依系統而異的動作；(3) On rope test 兩種系統都需要進行，這是共同的 FAIL 點要求；(4) 繩結要求——六大類繩結中的「攀樹摩擦結」在 MRS 中常用 Blake's hitch/VT結，SRS 通常搭配機械式裝置（rope grab），但繩結考試本身（Section A）測試的是基礎打結能力，與後續選擇的攀爬系統是分開評分的項目。"
+  },
+  {
+    cat:"攀爬與索具",
+    q:"「鎖扣強度方向性」綜合計算題：一個鈎環標稱長軸強度 24kN，若側向（短軸）強度只有長軸的 1/8，且閘門開放時強度只有長軸的 1/10，計算該鈎環在「閘門開放且側向受力」同時發生時的大約強度？",
+    opts:[
+      "A. 24kN（強度不受影響）",
+      "B. 約 0.3kN 或更低（複合削弱效應，遠低於單一因素的削弱）",
+      "C. 12kN（取兩者平均）",
+      "D. 3kN（24kN ÷ 8）"
+    ],
+    ans:1,
+    exp:"複合削弱效應的概念（不要求精確數字，重點是理解原理）：閘門開放削弱至 1/10（24kN→2.4kN），側向受力再削弱（並非簡單再除以8，因為兩種失效模式同時發生時的破壞機制更複雜，實測數據顯示複合情況通常遠低於單獨任一因素的削弱結果），實務上應視為該鈎環在此狀態下強度可能降至 0.5kN 以下甚至更低，遠低於人體重量的安全負荷。這就是為何 ISA 評分表特別要求「繩結或繩眼必須束緊以防止側向受力或意外開閘」——因為這種複合失效是裝備災難性失效最常見的途徑之一，必須從設計上完全避免而非事後補救。"
+  },
+  {
+    cat:"攀爬與索具",
+    q:"「Redirect」與「固定點推進（tie-in advancement）」綜合題：兩者在使用目的上的關鍵區別是？",
+    opts:[
+      "A. 兩者完全相同，只是不同教材的不同稱呼",
+      "B. Redirect 是暫時性的方向改變（攀爬者主繩仍固定在原處，只是中途改變路徑角度）；Tie-in advancement 是永久性地將主固定點移到新位置（如 Section D 的繩索推進至最高點）",
+      "C. Redirect 只能向下使用，Tie-in advancement 只能向上使用",
+      "D. 兩者都不涉及繩索操作，只是身體姿勢調整"
+    ],
+    ans:1,
+    exp:"這組概念在實際操作中經常並用但目的不同：Redirect（重定向）——主固定點不變，只是繩索路徑「借道」另一個中間支點改變角度，目的是讓攀爬者能更有效率地移動到側向位置，本質上是「路徑優化」，是暫時性、靈活的調整。Tie-in advancement（固定點推進）——攀爬者實際上更換或新增主要的固定/錨點位置（如從6-8公尺的第一固定點推進到12-15公尺的最高固定點），是「位置升級」，通常是單向且持續性的改變，對應 ISA Section D 的整個評分項目。"
+  },
+  {
+    cat:"攀爬與索具",
+    q:"「投擲繩技術」綜合應用題：在密集樹冠中（多層枝條交錯）架設攀爬繩，相比開放樹冠，需要調整哪些技巧？",
+    opts:[
+      "A. 完全相同的技巧即可，密度不影響操作",
+      "B. 需要選用較重的拋繩袋以提高穿透力，更精確計算入射角度避開非目標枝條，並可能需要更多次嘗試（但仍受15次上限）",
+      "C. 密集樹冠應該避免使用投擲繩，改用其他方法",
+      "D. 密集樹冠只需要從正下方垂直拋擲即可"
+    ],
+    ans:1,
+    exp:"密集樹冠投擲繩技巧調整：(1) 拋繩袋重量——較重的袋子（250-300g+）有更好的穿透力，能在穿過多層枝條時保持軌跡，輕袋容易被中途枝條偏轉；(2) 角度計算——需要在心中預先規劃繩索穿過的「通道」，避開會卡住繩索的枝條叢，而非只瞄準最終目標；(3) 嘗試次數管理——密集環境中失敗率較高是正常的，但仍受15次上限約束，因此需要在前幾次嘗試中快速學習修正角度，而非盲目重複相同動作。這也是為何術科考試前，在自己學校的桃花心木（樹冠形狀已熟悉）反覆練習特別有價值——熟悉度能大幅提升首次嘗試成功率。"
+  },
+  {
+    cat:"攀爬與索具",
+    q:"考前重點回顧：ISA 評分表中，「Communications（溝通）」項目在 A 到 H 各部分都各佔1分，總計幾分？這個項目的核心評分標準是什麼？",
+    opts:[
+      "A. 總計4分；標準是攀爬者聲音夠大聲",
+      "B. 總計6分（Section B、C、D、E、F、G、H 中部分有出現，實際依評分表為6個1分項目）；核心標準是「警告信號能夠被接收到，並在必要時採取行動」，非單純喊話而是雙向確認",
+      "C. 總計1分，只在最後總結時評一次",
+      "D. 溝通項目不計分，純粹觀察用"
+    ],
+    ans:1,
+    exp:"Communications 貫穿整個術科考試（Section B、C、D、E、F、G、H 都各有1分的 Communications 評分項），核心標準的原文是：「Climber must ensure that warning signals are heard, acknowledged, and acted upon when needed」——重點有三層：(1) Heard 被聽到（聲音傳達），(2) Acknowledged 被確認（雙向回應），(3) Acted upon 被執行（接收方根據訊號採取相應行動）。三者缺一不可，單純喊話而對方沒有回應確認，或回應了但沒有採取行動，都不算完整的 command-response。這是貫穿全程、容易被忽略但累積分數不少的項目，建議全程保持口頭確認習慣。"
+  },
+
+  // ══════════════ 修剪 (5題) — 易混淆概念釐清 ══════════════
+  {
+    cat:"修剪",
+    q:"「Thinning（疏枝）」與「Reduction（縮剪）」是修剪考題中最常混淆的一組概念，正確區分是？",
+    opts:[
+      "A. 兩者都會縮小樹冠整體尺寸，只是程度不同",
+      "B. Thinning 選擇性移除部分枝條但不改變樹冠整體輪廓和大小；Reduction 透過在側枝處切除來縮小樹冠的整體尺寸",
+      "C. Thinning 只用於針葉樹，Reduction 只用於闊葉樹",
+      "D. 兩者是同一種技術的不同名稱"
+    ],
+    ans:1,
+    exp:"這組概念混淆是考試常見陷阱，記憶要點：Thinning（疏枝）——「瘦身但不變矮」，移除樹冠內部部分枝條改善光線通透，但整體輪廓和高度/寬度基本維持原狀；Reduction（縮剪）——「真正縮小」，透過在足夠粗的側枝（至少被切除枝條直徑1/3）處切除，讓樹冠整體尺寸（高度或寬度）實際縮小。簡單測試：修剪後若用相機從遠處拍照，輪廓明顯變小→Reduction；輪廓相似但能看到更多內部空間→Thinning。"
+  },
+  {
+    cat:"修剪",
+    q:"「Crown cleaning」與「Crown thinning」雖然都從樹冠內部進行修剪，差異是？",
+    opts:[
+      "A. 完全相同的修剪方式",
+      "B. Crown cleaning 移除特定問題枝條（4D：枯/病/損/危）以改善健康；Crown thinning 是更廣泛的選擇性移除（包含健康但密集的枝條）以改善光線和空氣流通",
+      "C. Crown cleaning 只處理頂部，Crown thinning 只處理底部",
+      "D. Crown cleaning 是錯誤名詞，正式名稱應該是 Crown thinning"
+    ],
+    ans:1,
+    exp:"兩者範圍不同，是修剪類型的「基礎層」與「進階層」關係：Crown cleaning（清除修剪）——範圍較窄，專注移除明確的問題枝（枯枝Dead、病枝Diseased、損傷枝Damaged、危險枝Dangerous，即「4D」），是幾乎每次修剪都會包含的基礎工作。Crown thinning（疏枝修剪）——範圍更廣，包含 cleaning 的所有內容，再加上額外移除部分健康但過密、交叉、方向不佳的枝條，目的是改善整體光線穿透和空氣流通。實務上，thinning 通常「包含」cleaning，而非互斥的兩個選項。"
+  },
+  {
+    cat:"修剪",
+    q:"「修剪比例25%原則」與「縮剪側枝1/3原則」是兩個不同層級的規範，容易混淆，正確區分是？",
+    opts:[
+      "A. 兩者數字不同但意義相同，都是指可移除的最大比例",
+      "B. 25%原則針對整棵樹「一次修剪總共可移除的活體樹冠比例上限」；1/3原則針對「縮剪單一枝條時，承接的側枝直徑相對於被切除部分的最小比例」，兩者層級完全不同",
+      "C. 1/3原則已經過時，現行標準只使用25%原則",
+      "D. 兩者都是錯誤的說法，正確比例應該互換"
+    ],
+    ans:1,
+    exp:"兩個比例原則的應用層級完全不同：25%原則（整體層級）——評估「這次修剪作業，整棵樹總共移除的葉量是否超過健康樹冠的25%」，是宏觀的修剪量控制，避免過度修剪傷害整株樹木的能量平衡。1/3原則（單一切口層級）——評估「進行縮剪時，這一個特定切口選擇的側枝是否夠粗（至少被切除枝條的1/3直徑）」，是微觀的單個切口品質控制，確保該側枝能承接末端角色。兩者可以同時應用：一次修剪作業中，每個縮剪切口都符合1/3原則，且整體移除量不超過25%。"
+  },
+  {
+    cat:"修剪",
+    q:"考前重點：「結構性修剪」與「維護性修剪」的時機和目的差異，以下何者正確？",
+    opts:[
+      "A. 兩者是同一回事，只是不同地區用語不同",
+      "B. 結構性修剪（structural pruning）著重幼樹期建立良好骨架（移除共生主幹競爭、引導單一主幹），效益隨樹齡增長遞減；維護性修剪（maintenance pruning）是成熟樹木的常規健康管理，需要定期重複進行",
+      "C. 結構性修剪只在移除整株樹之前才需要",
+      "D. 維護性修剪只處理地面以下的根系問題"
+    ],
+    ans:1,
+    exp:"投資時機與長期回報的概念差異：結構性修剪——在樹木生命週期早期（通常前10-15年）進行的「一次性高回報」投資，此時傷口小、樹木癒合快、結構問題（如共生主幹）容易矯正，效益持續整個樹木生命週期。錯過此時機，成樹後的結構問題（粗大的included bark連結）往往只能管理風險而非根本矯正。維護性修剪——成熟樹木的常規循環工作（清除問題枝、控制過度生長），需要依周期持續進行，不是一次性投資。理解這個差異，能幫助規劃幼樹（如剛種植的桃花心木）的長期管理策略。"
+  },
+  {
+    cat:"修剪",
+    q:"考前總複習：以下關於「修剪傷口大小」與「樹木自我防禦（CODIT）」的關係，哪個敘述整合了完整概念？",
+    opts:[
+      "A. 傷口大小與CODIT防禦能力無關，只與消毒程度有關",
+      "B. 較小的傷口（如正確的縮剪、避免撕裂的三刀技術、剪口位置在branch collar外側）讓 CODIT 的 Wall 4（barrier zone）能更快、更完整地形成，大幅降低腐朽擴散風險；反之截頂等不當修剪產生大傷口會讓 CODIT 防禦相對失效",
+      "C. CODIT理論只適用於自然斷裂的傷口，人工修剪傷口不適用",
+      "D. 傷口越大，樹木產生的防禦反應越強，因此大傷口反而更安全"
+    ],
+    ans:1,
+    exp:"這道題整合了本系列題庫多週討論的核心概念：傷口大小（修剪技術）→直接影響 CODIT 防禦效果（樹木生理）→決定長期結構安全性（風險評估）。具體連結：(1) 正確剪口位置（branch collar外側）保留樹木天生的防禦化學物質和細胞層；(2) 三刀技術避免撕裂，控制傷口形狀規則化，利於 Wall 4 形成完整封閉；(3) 1/3原則的縮剪確保傷口相對小且位置適當；(4) 25%總量原則確保樹木有足夠能量同時應對多個傷口的癒合需求。這四個原則共同服務同一個生理目標——讓 CODIT 的第四道牆（barrier zone）盡快、完整地封閉每個傷口。"
+  },
+
+  // ══════════════ 樹木健康與辨識 (3題) — 綜合題 ══════════════
+  {
+    cat:"樹木健康與辨識",
+    q:"綜合診斷題：一棵樹葉緣焦枯、葉片偏小、樹冠頂部開始枯萎（dieback），且種植地點靠近剛拓寬的道路。最可能的根本原因是什�么？",
+    opts:[
+      "A. 一定是真菌感染，需要立即施用殺菌劑",
+      "B. 多重症狀指向根系問題（道路拓寬可能切斷部分根系或造成土壤壓實），導致水分供應不足，從葉緣（最遠端）和樹冠頂部（最高點，水分供應最困難）開始顯現症狀",
+      "C. 純粹是季節性正常落葉現象，無需擔心",
+      "D. 與道路拓寬完全無關，純屬巧合"
+    ],
+    ans:1,
+    exp:"綜合診斷邏輯（這是考試喜歡出的情境推理題）：症狀模式分析——葉緣焦枯（水分輸送末端問題）+葉片偏小（整體水分/養分供應不足）+樹冠頂部枯萎（最遠離根系、水分到達最困難的部位優先受影響）= 典型的「根系性水分壓力」症候群，而非單一病原感染（病原感染通常有更局部化、不對稱的症狀分布）。環境線索——道路拓寬施工極可能：(1) 直接切斷部分根系，(2) 重型機械造成根域土壤壓實，(3) 改變原有排水路徑。三個症狀+環境線索高度一致指向施工根系損傷，這也是都市樹木健康問題中最常見卻最容易被忽略的根本原因。"
+  },
+  {
+    cat:"樹木健康與辨識",
+    q:"「風險評估三要素」綜合應用：校園中一棵有中度結構缺陷的桃花心木，位於學生日常經過的步道旁。以下風險評估邏輯何者正確？",
+    opts:[
+      "A. 只要結構缺陷不是「嚴重」等級，就不需要進一步評估目標暴露",
+      "B. 即使結構缺陷只是中度，但目標區域（學生步道）人流量大、暴露時間長（每天上下學固定經過），衝擊可能性高，整體風險等級可能因此被推高至需要積極處理的程度",
+      "C. 風險評估只看結構缺陷程度，目標暴露程度不重要",
+      "D. 校園樹木的風險評估標準與一般場所不同，可以放寬"
+    ],
+    ans:1,
+    exp:"風險 = 失效可能性 × 衝擊可能性 × 失效後果，三者相乘的概念在此題具體應用：即使「失效可能性」只是中度（不是最高等級），但「衝擊可能性」因為目標是每日高頻率使用的學生步道而被推高，「失效後果」因為對象是學生（特別需要保護的群體）而加重——三者相乘的結果，整體風險等級可能遠高於單看結構缺陷程度的直覺判斷。這說明為何風險評估不能只看樹木本身狀況，必須同時納入「樹木會影響到誰、多常影響、影響的後果有多嚴重」的目標分析，這對你身為國小總務主任管理校園樹木特別重要。"
+  },
+  {
+    cat:"樹木健康與辨識",
+    q:"考前最後總複習：「CODIT」、「光合產物分配」、「修剪25%原則」、「移植定植期計算」這四個概念背後共同的核心生理邏輯是什麼？",
+    opts:[
+      "A. 四者完全獨立，沒有共同邏輯",
+      "B. 都圍繞「樹木的能量收支平衡」——樹木的健康和恢復能力取決於光合作用產生的能量是否足夠同時應付：生長需求、傷口癒合（CODIT防禦建構）、根系維持，任何單一或複合壓力過大都會打破這個平衡導致衰弱",
+      "C. 四者只是巧合地都與樹木有關，背後邏輯各不相同",
+      "D. 這些概念只適用於溫帶樹種，不適用於台灣的熱帶/亞熱帶樹種"
+    ],
+    ans:1,
+    exp:"這是整個題庫七週內容的核心統一概念，值得在考前最後複習時建立完整連結：樹木本質上是一個能量收支系統——葉片光合作用是「收入」，生長、呼吸、防禦反應、根系維持是「支出」。CODIT防禦（Wall 4形成）需要能量；25%修剪原則限制單次「支出衝擊」（避免葉面積驟減造成收入銳減同時還要支出癒合能量）；移植定植期計算反映根系重建需要長期能量投入；徒長枝爆發是收支失衡後的緊急代償反應。理解這個統一框架後，面對任何新的樹木健康情境，都可以用「這會如何影響樹木的能量收支平衡」來推理判斷，這比死記individual規則更有助於應對考試中的情境變化題。"
+  },
+];
+
+// ── State ──
+let filteredQ = [...ALL_QUESTIONS];
+let currentIdx = 0, answered = false, correct = 0, total = 0;
+let catScores = {}, selectedCat = "全部";
+
+buildFilters();
+renderQuestion();
+
+function buildFilters() {
+  const row = document.getElementById("filter-row");
+  row.innerHTML = "";
+  CATEGORIES.forEach(cat => {
+    const btn = document.createElement("button");
+    btn.className = "cat-btn" + (cat === selectedCat ? " active" : "");
+    const c = COLORS[cat] || {};
+    if (cat === selectedCat && cat !== "全部") {
+      btn.style.background = c.accent; btn.style.color = "#07070f"; btn.style.borderColor = c.accent;
+    } else if (cat !== "全部") {
+      btn.style.color = c.accent; btn.style.borderColor = c.accent;
+    } else if (cat === selectedCat) {
+      btn.style.background = "#a78bfa"; btn.style.color = "#07070f"; btn.style.borderColor = "#a78bfa";
+    }
+    btn.textContent = cat === "全部" ? "全部" : `${cat} ${WEIGHTS[cat]}`;
+    btn.onclick = () => switchCategory(cat);
+    row.appendChild(btn);
+  });
+}
+
+function switchCategory(cat) {
+  selectedCat = cat;
+  filteredQ = cat === "全部" ? [...ALL_QUESTIONS] : ALL_QUESTIONS.filter(q => q.cat === cat);
+  currentIdx = 0; answered = false; correct = 0; total = 0; catScores = {};
+  document.getElementById("quiz").style.display = "block";
+  document.getElementById("results").style.display = "none";
+  updateScore(); buildFilters(); renderQuestion();
+}
+
+function renderQuestion() {
+  const q = filteredQ[currentIdx];
+  const c = COLORS[q.cat];
+  document.getElementById("progress-fill").style.width = ((currentIdx + (answered ? 1 : 0)) / filteredQ.length * 100) + "%";
+  document.getElementById("progress-fill").style.background = c.accent;
+  const tag = document.getElementById("cat-tag");
+  tag.textContent = q.cat; tag.style.color = c.accent; tag.style.borderColor = c.accent; tag.style.background = c.light;
+  document.getElementById("q-counter").textContent = `${currentIdx + 1} / ${filteredQ.length}`;
+  document.getElementById("question-text").textContent = q.q;
+  const opts = document.getElementById("options");
+  opts.innerHTML = "";
+  q.opts.forEach((opt, i) => {
+    const btn = document.createElement("button");
+    btn.className = "option-btn"; btn.textContent = opt; btn.onclick = () => selectAnswer(i);
+    opts.appendChild(btn);
+  });
+  document.getElementById("explanation-box").style.display = "none";
+  document.getElementById("next-btn").style.display = "none";
+  const card = document.getElementById("question-card");
+  card.style.animation = "none";
+  requestAnimationFrame(() => { card.style.animation = "fadeUp 0.3s ease both"; });
+}
+
+function selectAnswer(idx) {
+  if (answered) return;
+  answered = true;
+  const q = filteredQ[currentIdx];
+  const c = COLORS[q.cat];
+  const isCorrect = idx === q.ans;
+  if (isCorrect) correct++;
+  total++;
+  if (!catScores[q.cat]) catScores[q.cat] = { correct: 0, total: 0 };
+  catScores[q.cat].total++;
+  if (isCorrect) catScores[q.cat].correct++;
+  document.querySelectorAll(".option-btn").forEach((btn, i) => {
+    btn.disabled = true;
+    if (i === q.ans) { btn.className = "option-btn correct"; btn.innerHTML = `<span class="option-icon">✓</span><span>${q.opts[i]}</span>`; }
+    else if (i === idx && !isCorrect) { btn.className = "option-btn wrong"; btn.innerHTML = `<span class="option-icon">✗</span><span>${q.opts[i]}</span>`; }
+    else btn.className = "option-btn dimmed";
+  });
+  const exp = document.getElementById("explanation-box");
+  exp.style.display = "block";
+  exp.className = isCorrect ? "explanation" : "explanation wrong-exp";
+  exp.innerHTML = `<div class="exp-label" style="color:${isCorrect ? "var(--correct)" : "var(--wrong)"}">${isCorrect ? "✓ 正確" : "✗ 解析"}</div><div class="exp-text">${q.exp}</div>`;
+  const nb = document.getElementById("next-btn");
+  nb.style.display = "block"; nb.style.background = c.accent; nb.style.color = "#07070f";
+  nb.textContent = currentIdx < filteredQ.length - 1 ? "下一題 →" : "查看成績 →";
+  updateScore();
+  document.getElementById("progress-fill").style.width = ((currentIdx + 1) / filteredQ.length * 100) + "%";
+}
+
+function nextQuestion() {
+  if (currentIdx < filteredQ.length - 1) { currentIdx++; answered = false; renderQuestion(); }
+  else showResults();
+}
+
+function updateScore() {
+  document.getElementById("score-correct").textContent = correct;
+  document.getElementById("score-total").textContent = total;
+  document.getElementById("score-pct").textContent = total > 0 ? Math.round(correct / total * 100) + "%" : "—";
+}
+
+function showResults() {
+  document.getElementById("quiz").style.display = "none";
+  document.getElementById("results").style.display = "block";
+  const pct = Math.round(correct / total * 100), passed = pct >= 70;
+  const pe = document.getElementById("result-pct");
+  pe.textContent = pct + "%"; pe.style.color = passed ? "var(--correct)" : "var(--wrong)";
+  const ve = document.getElementById("result-verdict");
+  ve.textContent = passed ? "✓ 通過標準" : "✗ 繼續加強"; ve.style.color = pe.style.color;
+  document.getElementById("result-sub").textContent = `${correct} / ${total} 題正確`;
+  const cs = document.getElementById("cat-scores");
+  cs.innerHTML = "";
+  Object.entries(catScores).forEach(([cat, s]) => {
+    const p = Math.round(s.correct / s.total * 100), color = COLORS[cat].accent;
+    cs.innerHTML += `<div class="cat-score-row"><div class="cat-score-header"><span style="color:${color}">${cat} <span style="color:var(--muted);font-size:13px">(${WEIGHTS[cat]})</span></span><span style="font-family:'JetBrains Mono',monospace">${s.correct}/${s.total} — ${p}%</span></div><div class="cat-score-bar"><div class="cat-score-fill" style="width:${p}%;background:${color}"></div></div></div>`;
+  });
+  const adv = document.getElementById("advice-box");
+  const weak = Object.entries(catScores).filter(([, s]) => Math.round(s.correct / s.total * 100) < 70);
+  adv.innerHTML = `<div class="advice-title">💡 考前最後建議</div>`;
+  if (weak.length === 0) {
+    adv.innerHTML += `<div style="color:var(--correct)">✓ 全部類別達 70% 以上！七週的累積練習，你已經準備充分。考前保持節奏，相信自己的準備。</div>`;
+  } else {
+    weak.forEach(([cat, s]) => {
+      const p = Math.round(s.correct / s.total * 100);
+      adv.innerHTML += `<div style="color:var(--wrong);margin-bottom:6px">⚠ ${cat}：${p}% — 只剩10天，優先重看這個類別在第1-6週的所有題目解析</div>`;
+    });
+  }
+  const grid = document.getElementById("cat-btns-grid");
+  grid.innerHTML = "";
+  Object.keys(catScores).forEach(cat => {
+    const color = COLORS[cat].accent;
+    const btn = document.createElement("button");
+    btn.className = "cat-retry-btn"; btn.style.color = color; btn.style.borderColor = color;
+    btn.textContent = `重練 ${cat}`; btn.onclick = () => switchCategory(cat);
+    grid.appendChild(btn);
+  });
+}
+function restart() { switchCategory("全部"); }
+</script>
+</body>
+</html>
